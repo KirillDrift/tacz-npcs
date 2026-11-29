@@ -1,0 +1,81 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '[6.0.16,6.2)'
+}
+
+// Load this project's properties explicitly when Gradle is launched from the repository root.
+def huntedProperties = new Properties()
+file('gradle.properties').withInputStream { huntedProperties.load(it) }
+def huntedProperty = { String key ->
+    def value = huntedProperties.getProperty(key)
+    if (value == null) {
+        throw new GradleException("Missing '${key}' in hunted/gradle.properties")
+    }
+    value
+}
+
+def huntedModId = huntedProperty('hunted_modid')
+def huntedVersion = huntedProperty('hunted_version')
+def minecraftVersion = huntedProperty('minecraft_version')
+def forgeVersion = huntedProperty('forge_version')
+
+group = 'dev.hunted'
+version = huntedVersion
+
+base {
+    archivesName = huntedModId
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+}
+
+minecraft {
+    mappings channel: 'official', version: minecraftVersion
+    copyIdeResources = true
+
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            mods {
+                hunted {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        client {}
+
+        server {
+            args '--nogui'
+        }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraftVersion}-${forgeVersion}"
+}
+
+processResources {
+    inputs.properties([
+            hunted_modid: huntedModId,
+            hunted_mod_name: huntedProperty('hunted_mod_name'),
+            hunted_version: huntedVersion,
+            hunted_description: huntedProperty('hunted_description'),
+            forge_version_range: huntedProperty('forge_version_range'),
+            minecraft_version_range: huntedProperty('minecraft_version_range')
+    ])
+    filesMatching('META-INF/mods.toml') {
+        expand(
+                hunted_modid: huntedModId,
+                hunted_mod_name: huntedProperty('hunted_mod_name'),
+                hunted_version: huntedVersion,
+                hunted_description: huntedProperty('hunted_description'),
+                forge_version_range: huntedProperty('forge_version_range'),
+                minecraft_version_range: huntedProperty('minecraft_version_range')
+        )
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    finalizedBy 'reobfJar'
+}
